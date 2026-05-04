@@ -69,3 +69,131 @@ for 3D: black_hole.cpp and geodesic.comp work together to run the simuation fast
 should work with nessesary dependencies installed, however I have only run it on windows with my GPU so am not sure!
 
 LMK if you would like an in-depth explanation of how the code works aswell :)
+
+
+## **Matematiksel ifade (tüm kullanımlar)**
+
+Aşağıda projedeki tüm ana kullanım senaryoları (2D merceklenme, 3D geodezik izleme, disk/parıltı modelleme ve uzay-zaman ızgarası) matematiksel olarak özetlenmiştir.
+
+### 1) Kütleçekim alanı ve temel ölçekler
+
+Siyah deliğin karakteristik yarıçapı Schwarzschild yarıçapıdır:
+
+\[
+r_s = \frac{2GM}{c^2}
+\]
+
+Burada \(G\) evrensel kütleçekim sabiti, \(M\) kara deliğin kütlesi, \(c\) ışık hızıdır.
+
+### 2) Fotonu/geodeziği izleme (ray tracing çekirdeği)
+
+Işık ışınları eğri uzay-zamanda geodezik denklemi sağlar:
+
+\[
+\frac{d^2 x^\mu}{d\lambda^2} + \Gamma^\mu_{\alpha\beta}
+\frac{dx^\alpha}{d\lambda}\frac{dx^\beta}{d\lambda}=0
+\]
+
+- \(x^\mu(\lambda)\): ışının 4-boyutlu konumu,
+- \(\lambda\): afin parametre,
+- \(\Gamma^\mu_{\alpha\beta}\): metrikten türetilen Christoffel sembolleri.
+
+Sayısal adımda (özet form):
+
+\[
+\mathbf{p}_{n+1}=\mathbf{p}_n + h\,\mathbf{v}_n,
+\qquad
+\mathbf{v}_{n+1}=\mathbf{v}_n + h\,\mathbf{a}(\mathbf{p}_n,\mathbf{v}_n)
+\]
+
+Buradaki \(\mathbf{a}\), geodezik denkleminden gelir; GPU sürümünde bu hesap paralel yapılır.
+
+### 3) 2D lensing görünümü
+
+Zayıf alan yaklaşımında sapma açısı:
+
+\[
+\hat{\alpha} \approx \frac{4GM}{c^2 b}
+\]
+
+- \(b\): etki parametresi (ışının en yakın geçiş uzaklığı).
+
+Her piksel için ışın yönü \(\hat{\mathbf{d}}\) bulunur, sapma uygulanır ve arka plan örneklenir:
+
+\[
+\hat{\mathbf{d}}' = \mathcal{L}(\hat{\mathbf{d}}, M, b)
+\]
+
+\(\mathcal{L}\) burada lensleme dönüşümünü temsil eder.
+
+### 4) 3D render ve piksel rengi
+
+Ekrandaki piksel rengi tipik olarak yol boyunca birikimli yazılır:
+
+\[
+I_{\text{pixel}} = \int_{\lambda_0}^{\lambda_1}
+\epsilon(\mathbf{x}(\lambda))\,T(\lambda)\,d\lambda
+\]
+
+- \(\epsilon\): yerel yayım (emissivity),
+- \(T\): geçirgenlik/soğurma terimi.
+
+Sayısal ayrık form:
+
+\[
+I \approx \sum_k \epsilon_k\,T_k\,\Delta \lambda
+\]
+
+### 5) Akresyon diski (parlaklık modeli)
+
+Disk düzleminde örnek bir yarıçap-parlaklık ilişkisi:
+
+\[
+\epsilon(r) \propto r^{-q}, \qquad q>0
+\]
+
+Doppler/kırmızıya kayma etkileri için gözlenen frekans oranı:
+
+\[
+g \equiv \frac{\nu_{obs}}{\nu_{emit}}
+\]
+
+ve yoğunluk dönüşümü çoğunlukla:
+
+\[
+I_{obs} \sim g^3 I_{emit}
+\]
+
+şeklinde kullanılır.
+
+### 6) Uzay-zaman ızgarası görselleştirmesi
+
+Izgara deformasyonu, yerel potansiyel veya metrik bileşenine bağlı bir gömme fonksiyonu ile gösterilir:
+
+\[
+z = f(r), \quad r = \sqrt{x^2+y^2}
+\]
+
+Örnek (yalnızca görselleştirme amaçlı) potansiyel tabanlı eğrilik:
+
+\[
+f(r) \propto -\frac{GM}{r}
+\]
+
+Bu, fiziksel 4B geometrinin birebir gömmesi değil; görsel sezgi üretmek için kullanılan bir modeldir.
+
+### 7) Performans/GPU kullanımı (compute shader)
+
+Her piksel/ışın için bağımsız geodezik çözümü:
+
+\[
+\text{Ray}_i \;	\longrightarrow\; \text{Thread}_i
+\]
+
+Toplam iş yükü yaklaşık:
+
+\[
+\mathcal{O}(N_{pixel}\cdot N_{step})
+\]
+
+GPU paralelliği, sabit \(N_{step}\) altında efektif süreyi ciddi biçimde düşürür.
